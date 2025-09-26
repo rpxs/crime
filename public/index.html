@@ -1,0 +1,108 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>rtart — p5 marquee (20 rows, gap-splice, 75-cap)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    html,body{height:100%}
+    body{margin:0;background:#000;color:#fff;font-family:ui-monospace,Menlo,Consolas,monospace;overflow:hidden}
+    #ui{
+      position:fixed; inset:10px auto auto 10px; z-index:10; display:flex; gap:10px; align-items:center;
+      background:rgba(0,0,0,.35); padding:8px 10px; border:1px solid rgba(255,255,255,.15); border-radius:8px; backdrop-filter: blur(4px);
+      font-size:12px; color:#ddd
+    }
+    #ui button{ all:unset; cursor:pointer; padding:6px 10px; border:1px solid rgba(255,255,255,.35); border-radius:6px; color:#fff }
+    #ui .knob{display:flex; align-items:center; gap:6px}
+    #ui input[type="range"]{width:120px}
+    #ui .stat{opacity:.7}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.0/lib/p5.min.js"></script>
+</head>
+<body>
+  <div id="ui">
+    <button id="audioBtn">Start Audio</button>
+    <div class="knob"><label>Text x</label>
+      <!-- Updated to match your new default -->
+      <input id="txtScale" type="range" min="0.12" max="0.60" step="0.01" value="0.45">
+    </div>
+    <div class="knob"><label>Msg vol</label><input id="msgVol" type="range" min="0" max="1" step="0.01" value="0.90"></div>
+    <div class="knob"><label>BG vol</label><input id="bgVol" type="range" min="0" max="1" step="0.01" value="0.35"></div>
+    <span class="stat" id="stat"></span>
+  </div>
+
+  <script type="module">
+    import { initMarquee } from './marquee.js';
+    import { startAudio, setMsgVol, setBgVol } from './audio.js';
+
+    // ======== CONFIG (used by marquee) ========
+    const ROWS = 20;
+    const POLL_MS = 5000;
+    // Note: TYPE_MIN/TYPE_MAX related to typewriter were removed and are ignored.
+    const CFG = {
+      ROWS,
+      BASE_SPEED: 140,
+      SPEED_JITTER: 0.06,
+      GAP: 24,
+      TEXT_MULT: 0.45,
+      MAX_ITEMS: 200,
+    };
+
+    // ======== Init marquee (p5 lifecycle is inside) ========
+    const marq = initMarquee(CFG);
+
+    // ======== UI wiring ========
+    const audioBtn  = document.getElementById('audioBtn');
+    const txtScale  = document.getElementById('txtScale');
+    const msgVolEl  = document.getElementById('msgVol');
+    const bgVolEl   = document.getElementById('bgVol');
+    const statEl    = document.getElementById('stat');
+
+    // Toggle settings bar with 'h' (default visible)
+    window.addEventListener('keydown', (e) => {
+      if ((e.key || '').toLowerCase() === 'h') {
+        const uiEl = document.getElementById('ui');
+        const hidden = uiEl.style.display === 'none';
+        uiEl.style.display = hidden ? '' : 'none';
+        e.preventDefault();
+      }
+    });
+
+    audioBtn.addEventListener('click', async () => {
+      await startAudio('/luprm.mp3');
+      audioBtn.textContent = 'Audio On';
+      audioBtn.disabled = true;
+    });
+    txtScale.addEventListener('input', () => marq.setTextMult(Number(txtScale.value)));
+    msgVolEl.addEventListener('input', () => setMsgVol(Number(msgVolEl.value)));
+    bgVolEl .addEventListener('input', () => setBgVol (Number(bgVolEl.value)));
+
+    // little stat ticker
+    setInterval(() => {
+      const { items, rows } = marq.getCounts();
+      statEl.textContent = `rows=${rows} • items=${items}/${CFG.MAX_ITEMS} • polling ${POLL_MS/1000}s`;
+    }, 800);
+
+    // ======== Polling ========
+    let lastSince = 0;
+    async function poll(){
+      try{
+        const qs = lastSince ? `?since=${lastSince}` : '';
+        const res = await fetch(`/calls${qs}`, { cache: 'no-cache' });
+        if (!res.ok) throw new Error(res.statusText);
+        const j = await res.json();
+        const arr = Array.isArray(j.items) ? j.items : [];
+        if (arr.length){
+          lastSince = Math.max(lastSince, ...arr.map(x => x.ts || 0));
+          await marq.handleNew(arr);
+        }
+      }catch(e){
+        console.warn('poll error:', e.message);
+      }finally{
+        setTimeout(poll, POLL_MS);
+      }
+    }
+    poll();
+  </script>
+</body>
+</html>

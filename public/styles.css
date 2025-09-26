@@ -1,0 +1,59 @@
+:root{
+  --bg:#000;
+  --rows: 10;
+  --row-h: calc(100vh / var(--rows));
+  --font: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+* { box-sizing: border-box; }
+html,body { height:100%; }
+body{
+  margin:0;
+  background:var(--bg);
+  color:#ff4d4d; /* default red; JS sets per-message shade */
+  font-family:var(--font);
+  overflow:hidden;
+}
+
+#stage{
+  position:relative;
+  width:100vw;
+  height:100vh;
+  overflow:hidden;
+}
+
+.row{
+  position:absolute;
+  left:0; right:0;
+  height:var(--row-h);
+  top:0;
+  border-top:1px solid rgba(255,255,255,0.07);
+  overflow:hidden;
+}
+
+/* messages are absolutely positioned inside each row */
+.item{
+  position:absolute;
+  top:50%;
+  transform: translateY(-50%);
+  white-space:nowrap;
+  color: currentColor;
+  will-change: transform;
+}
+
+.msg{
+  display:inline-block;
+  letter-spacing: 0.01em;
+  font-size: clamp(14px, 2.05vh, 24px);
+}
+
+/* caret */
+.caret{
+  display:inline-block;
+  width:0.55ch;
+  transform: translateY(2px);
+  border-left:2px solid currentColor;
+  animation: blink 0.9s steps(1) infinite;
+  margin-left:1px;
+}
+@keyframes blink { 50% { opacity:0; } }
